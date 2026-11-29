@@ -24,6 +24,17 @@ static double s_ratio = 16.0 / 9.0;
 static int s_width, s_left, s_camera, s_stage_width, s_native_x, s_requested_width = 320;
 static unsigned s_frames, s_fallbacks, s_terrain_checks, s_terrain_errors;
 static unsigned s_bg_checks, s_bg_errors, s_bg_unstreamed;
+/* Per-8-pixel verification of the widescreen world against the native plane
+ * attributes. Its only consumers are diagnostics (the custom_video debug
+ * command and the renderer test), so it is compiled into developer-trace and
+ * test builds only; player builds draw without re-verifying every frame. */
+#ifndef S1_VIDEO_VERIFY
+#ifdef GEN_DEV_TRACE
+#define S1_VIDEO_VERIFY 1
+#else
+#define S1_VIDEO_VERIFY 0
+#endif
+#endif
 static int s_title_world;
 static int s_interpolation_enabled,s_interpolating;
 static double s_phase;
@@ -2122,7 +2133,7 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
         s_priority[x]=(uint8_t)(((a&0x8000)&&ap)||((b&0x8000)&&bp));
         uint8_t p=ap&&(a&0x8000)?ap:bp&&(b&0x8000)?bp:ap?ap:bp;
         out[x]=p?(world_steps>=0 && p<16?world_palette[p]:palette[p]):backdrop;
-        if(!s_interpolating && nx>=0 && nx<nw && !(x&7)) {
+        if(S1_VIDEO_VERIFY && !s_interpolating && nx>=0 && nx<nw && !(x&7)) {
             if(level) {
                 uint16_t expected=plane_attr(v,base_a,nx-hs_a,line+(v->vsram[0]&1023));
                 ++s_terrain_checks;
@@ -2198,11 +2209,11 @@ void s1_video_command(int id, const char *json)
     snprintf(reply, sizeof reply,
         "{\"id\":%d,\"enabled\":%d,\"width\":%d,\"view_left\":%d,\"camera\":%d,"
         "\"native_x\":%d,\"stage_width\":%d,\"frames\":%u,\"fallback_frames\":%u,"
-        "\"terrain_checks\":%u,\"terrain_errors\":%u,\"background_checks\":%u,\"background_errors\":%u,\"background_unstreamed\":%u,"
+        "\"verify\":%d,\"terrain_checks\":%u,\"terrain_errors\":%u,\"background_checks\":%u,\"background_errors\":%u,\"background_unstreamed\":%u,"
         "\"sprites\":%u,\"scene\":%d,\"spawned\":%u,\"pool_pressure\":%u,\"host_rings_collected\":%u,"
         "\"signpost_art_hash\":\"%08x\",\"button_art_hash\":\"%08x\",\"mz_button_art_hash\":\"%08x\",\"button_art_display_hash\":\"%08x\"}",
         id, enabled(), s_width, s_left, s_camera, s_native_x, s_stage_width,
-        s_frames, s_fallbacks, s_terrain_checks, s_terrain_errors,s_bg_checks,s_bg_errors,s_bg_unstreamed,
+        s_frames, s_fallbacks, S1_VIDEO_VERIFY, s_terrain_checks, s_terrain_errors,s_bg_checks,s_bg_errors,s_bg_unstreamed,
         s_display?s_display->count:0,s_display?s_display->scene:-1,s_spawned,s_pool_pressure,s_ring_collected,
         s_sprite_art[0].hash,s_sprite_art[1].hash,s_sprite_art[2].hash,s_sprite_art[1].display_hash);
     cmd_send_response(reply);

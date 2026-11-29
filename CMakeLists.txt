@@ -137,14 +137,9 @@ set_property(SOURCE game/sonic1_spec.c APPEND PROPERTY COMPILE_DEFINITIONS
 # Shared sources / includes / link libs
 # ---------------------------------------------------------------------------
 
-# Qualified on Windows x64 with the shared scalar renderer as the reference.
-# CACHE without FORCE preserves an explicit -DGENESIS_VDP_PLANE_IMPL=SCALAR.
-# Other platforms keep the framework's scalar default until measured there.
-if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND
-   CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64)$")
-    set(GENESIS_VDP_PLANE_IMPL "BATCHED" CACHE STRING
-        "VDP scanline renderer (SCALAR reference or BATCHED HLE)")
-endif()
+# The VDP scanline renderer comes from the engine default (BATCHED, an exact
+# optimization of the SCALAR reference renderer); -DGENESIS_VDP_PLANE_IMPL=SCALAR
+# selects the reference.
 include("${RECOMP_ROOT}/cmake/GenesisRecompGenerated.cmake")
 set(SONIC_ROM_PATH "" CACHE FILEPATH "Original verified Sonic 1 ROM for generation")
 genesisrecomp_add_generated_sources(
@@ -320,6 +315,7 @@ if(BUILD_TESTS)
     add_subdirectory("${RECOMP_ROOT}/tests" tests)
     enable_testing()
     add_executable(sonic1_game_video_test tests/runtime/sonic1_video_test.c game/sonic1_video.c game/sonic1_audio.c)
+    target_compile_definitions(sonic1_game_video_test PRIVATE S1_VIDEO_VERIFY=1)
     target_include_directories(sonic1_game_video_test PRIVATE
         "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${CMAKE_SOURCE_DIR}/game")
     add_test(NAME sonic1_game_video COMMAND sonic1_game_video_test)
