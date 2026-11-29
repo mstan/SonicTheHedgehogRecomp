@@ -320,6 +320,7 @@ if(BUILD_TESTS)
     add_subdirectory("${RECOMP_ROOT}/tests" tests)
     enable_testing()
     add_executable(sonic1_game_video_test tests/runtime/sonic1_video_test.c game/sonic1_video.c game/sonic1_audio.c)
+    target_compile_definitions(sonic1_game_video_test PRIVATE S1_VIDEO_VERIFY=1)
     target_include_directories(sonic1_game_video_test PRIVATE
         "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${CMAKE_SOURCE_DIR}/game")
     add_test(NAME sonic1_game_video COMMAND sonic1_game_video_test)
