@@ -281,7 +281,8 @@ if(SONIC1_SOUND_DRIVER_TESTS)
     foreach(_sound_test sonic1_sound_driver_test sonic1_sound_driver_plain_test)
         add_executable(${_sound_test} tests/sound_driver_test.c
             game/sonic1_sound_driver.c game/sonic1_sound_mods.c game/sonic1_sound_assets.c game/sonic1_debug.c
-            "${RUNNER_ROOT}/host_atomic_file.c" recomp-ui/src/common/sha256.c)
+            "${RUNNER_ROOT}/host_atomic_file.c" "${RUNNER_ROOT}/mod_transaction.c"
+            recomp-ui/src/common/sha256.c)
         target_include_directories(${_sound_test} PRIVATE game ${SONIC_INCLUDES_NATIVE} recomp-ui/src)
         target_compile_definitions(${_sound_test} PRIVATE RECOMP_LAUNCHER=1 SDL_MAIN_HANDLED=1)
         target_link_libraries(${_sound_test} PRIVATE SDL2::SDL2

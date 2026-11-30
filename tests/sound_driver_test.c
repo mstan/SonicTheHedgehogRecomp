@@ -5,6 +5,7 @@
 #include "sonic1_clone_metadata.h"
 #include "sonic1_sound_assets.h"
 #include "genesis_runtime.h"
+#include "mod_transaction.h"
 #include "recomp_launcher.h"
 #include <stdio.h>
 #include <string.h>
@@ -28,6 +29,7 @@ static int common_package(void *ctx,int n,RecompLauncherCModPackage *out)
 int main(int argc,char **argv)
 {
     CHECK(argc==3 || argc==4); /* verified ROM and <new scratch>/settings.ini */
+    CHECK(genesis_mod_initialize("sonic1.sound-contract",g_rom,sizeof g_rom));
     s1_sound_load_settings(argv[2]);CHECK(!s1_sound_selected());CHECK(!s1_sound_active());
     g_ram[0xF003]=0x5A;CHECK(!s1_sound_hook(0x1396));CHECK(g_ram[0xF003]==0x5A);
     uint8_t original[S1_SOUND_STATE_BYTES],clone[S1_SOUND_STATE_BYTES];
