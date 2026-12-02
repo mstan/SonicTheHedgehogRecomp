@@ -1,3 +1,4 @@
 @echo off
-set "CMAKE_EXE=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
-"%CMAKE_EXE%" --build "%~dp0build" --config Release --target SonicTheHedgehogRecomp
+REM Thin title inputs; MinGW build policy belongs to the engine.
+python "%~dp0segagenesisrecomp\tools\build_title.py" --title "%~dp0." --rom "%~dp0game\sonic.bin" --prefix sonic --target SonicTheHedgehogRecomp --build-dir "%~dp0build" --profile quick
+exit /b %errorlevel%

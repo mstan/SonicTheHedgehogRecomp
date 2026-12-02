@@ -38,13 +38,6 @@ if(NOT RECOMP_SHARED_CORE_ROOT)
         "Optional shared core checkout root" FORCE)
 endif()
 
-option(SONIC_REVERSE_DEBUG
-    "Enable Tier-1 reverse-debugger hooks (sgrdb_write*, ring buffer, rdb_* TCP cmds). \
-Requires a regen with GenesisRecomp --reverse-debug; mixing flagged/unflagged \
-generated C against the other runner variant is a link error by design."
-    OFF)
-option(GEN_DEV_TRACE
-    "Compile the dev chip/snd trace rings + dumps (NEVER in release builds)" OFF)
 # Prod-vs-debug TCP strip. ON (default) keeps the always-on dev tooling so the
 # normal dev workflow is unchanged: the cmd_server TCP listener + frame_snapshots
 # ring. OFF (release: tools/build-linux.sh --config prod) swaps cmd_server.c for
@@ -52,8 +45,6 @@ option(GEN_DEV_TRACE
 # the shipped native binary opens no port and carries no query ring. Combined
 # with GEN_DEV_TRACE=OFF (which makes chip_trace.c self-stub) the release build
 # is fully tooling-free.
-option(GEN_ENABLE_TRACE
-    "Build the TCP cmd server + observability rings (frame_snapshots). OFF for release." ON)
 if(GEN_ENABLE_TRACE)
     add_compile_definitions(GEN_ENABLE_TRACE=1)
 endif()

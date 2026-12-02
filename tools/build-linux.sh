@@ -94,6 +94,14 @@ trap cleanup EXIT
 
 BUILD="$REPO/build-linux-$CONFIG"
 echo "==================== $APP_NAME ($CONFIG) ===================="
+# Packaging always uses the optimized engine profile; local builds stay quick.
+if [ "$DO_PACKAGE" = 1 ] && [ "$CONFIG" = debug ]; then
+  echo 'Debug builds cannot be packaged; use --no-package for local development.' >&2; exit 2
+fi
+PROFILE=quick
+[ "$DO_PACKAGE" = 0 ] || PROFILE=release
+FLAGS+=( -DGENESIS_BUILD_PROFILE="$PROFILE" -DGENESIS_EXECUTION_PROFILE=hle )
+
 cd "$REPO"
 
 # Pin bypass (non-destructive): the per-game CMakeLists FATAL_ERRORs when the
@@ -130,6 +138,7 @@ done < <(find "$BUILD" -maxdepth 3 -type f)
 echo "      ELF: $BIN ($(du -h "$BIN" | cut -f1))"
 
 if [ "$DO_PACKAGE" = "0" ]; then echo "      (--no-package) done."; exit 0; fi
+cmake -DGENESIS_RELEASE_BUILD_DIR="$BUILD" -P "$ENGINE/cmake/GenesisRequireRelease.cmake"
 
 echo "[3/3] package AppImage"
 ENGINE="${GENESIS_RECOMP_ROOT:-$REPO/segagenesisrecomp}"
