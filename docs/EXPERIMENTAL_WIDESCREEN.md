@@ -90,31 +90,15 @@ generic `GameSpec` callback.
 - Water effects, unusual raster effects and later-zone dynamic terrain need
   further game-specific validation. Full-stage rendering costs more CPU/GPU time.
 
-## Validation
+## Validation history
 
-`segagenesisrecomp/tests/runtime/run_sonic1_custom_video.py` runs native, 32:9,
-64:9, full-stage, live-resize and special-stage cases with finite, free-running
-inputs. Special-stage entry uses the title's real level-select cheat. It
-requires a development build (`GEN_ENABLE_TRACE=ON`), Pillow/numpy, the owner's ROM, and `debug.ini` beside the executable
-(contents can be `port=4438`). The debug server is never used to pause/step or
-patch the game. Run against an idle test executable, not a player's instance.
+The former game-specific capture and cross-version comparison helpers in the
+engine have been retired. Their recorded renderer work does not prescribe a
+current comparison matrix or another gameplay gate. Build this title through
+the shared entry documented in [BUILDING.md](../segagenesisrecomp/docs/BUILDING.md)
+and inspect the affected behavior in the launcher-selected program.
 
-```powershell
-python segagenesisrecomp/tests/runtime/run_sonic1_custom_video.py --exe build/Release/SonicTheHedgehogRecomp.exe --rom game/sonic.bin --out build/video-validation
-```
-
-The enhanced checks cover HUD anchoring, full-width title margins, special-stage
-sprite publication, constant fixed-aspect dimensions through transitions,
-foreground/background layout mapping, zero dispatch misses, and resizing
-through logical widths 398, 796, 1792 and 320. Background comparisons exclude
-cells outside the native streamed strip, separately counted as
-`background_unstreamed`; those stale native cells are intentionally replaced.
-The BG mapping diagnostic samples the original camera independently from the
-displayed wide-camera parallax correction. Native and enhanced routes differ
-because earlier enemy activation changes encounters; these are presentation
-and smoke checks, not a proof of identical gameplay trajectories.
-Pass `--native-reference <first-pass-native-capture-directory>` to additionally
-verify the opt-out's RAM, VRAM and PNG captures against an untouched baseline.
+The following describes source fixtures used during that renderer work.
 
 The game CTest `sonic1_game_video` checks synthetic terrain, screen-anchored HUD, wide
 sprites, ring collection state, culling, special-stage blocks, title/menu
@@ -126,14 +110,8 @@ The `video_mod` CTest verifies native defaults, all four aspect choices,
 provider identity/option validation, persistence and controller-binding
 preservation. A striped-background test covers GHZ's clamped-camera drift.
 
-`run_sonic1_zone_video.py` compares input-only Spring Yard and Marble routes
-with the mod off, at native logical width, and at 32:9. It checks the surviving
-Marble platform, foreground mapping and independent ROM data reconstruction.
-`check_sonic1_stage_data.py` independently decodes Kosinski chunks, Enigma blocks
-and level-layout rows to compare against captured RAM. The missing-platform
-case also has a CTest reproducer that failed before the shared-boundary fix.
-Keep before/after output directories distinct; the reference is not regenerated
-to disguise a mismatch. These routes do not establish full-stage completion.
+The retired per-zone capture routes and standalone stage-data decoder were
+limited checks of that implementation, not proof of full-stage completion.
 
 `tests/tools/test_game_hooks.py` executes six real-generated-C cases covering
 disabled, continuing and replacing hooks through direct and tail-split calls.
