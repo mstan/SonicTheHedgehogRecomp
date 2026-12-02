@@ -3,8 +3,7 @@
  * (Genesis, 1991, JUE REV00).
  *
  * Runtime lifecycle and dispatch enter through g_game_spec. Sonic-specific
- * frame/debug helpers remain in sonic_extras.c until their compatibility API
- * is removed together with consumer game source lists.
+ * frame/debug helpers and their field schema are owned by sonic_extras.c.
  */
 #include "game_spec.h"
 #include "genesis_runtime.h"
@@ -12,6 +11,7 @@
 #include "sonic1_audio.h"
 #include "sonic1_debug.h"
 #include "sonic1_sound_driver.h"
+#include "sonic_extras.h"
 #include "audio/event_queue.h"
 
 #include <stdint.h>
@@ -142,12 +142,6 @@ static int s1_state_at_boundary(void)
     }
 }
 
-/* ---- Sonic-specific debug-server handlers (sonic_extras.c) ---- */
-extern void handle_sonic_state(int id);
-extern void handle_object_table(int id, const char *json);
-
-/* ---- Frame-record packer (sonic_extras.c) ---- */
-extern void s1_fill_frame_record(uint8_t game_data[256]);
 
 
 /* ---- Lifecycle hooks ---- */
@@ -226,7 +220,10 @@ const GameSpec g_game_spec = {
     .instruction_hook       = s1_instruction_hook,
 
     .fill_frame_record      = s1_fill_frame_record,
-    .frame_record_version   = 2,                /* SONIC_GAME_DATA_VERSION */
+    .frame_record_version   = SONIC_FRAME_DATA_VERSION,
+    .frame_data_namespace   = "sonic",
+    .frame_data_fields      = sonic_frame_fields,
+    .num_frame_data_fields  = SONIC_FRAME_FIELD_COUNT,
 
     .commands               = s1_commands,
     .command_count          = (int)(sizeof(s1_commands) / sizeof(s1_commands[0])),

@@ -1,7 +1,7 @@
-SonicTheHedgehogRecomp — native static recompilation of Sonic the Hedgehog
+SonicTheHedgehogRecomp v@VERSION@ — native Sonic the Hedgehog port
 ===========================================================================
 
-A native Windows port produced by statically recompiling the Sega Genesis
+A native desktop port produced by statically recompiling the Sega Genesis
 68000 code to C. No emulator core: recompiled CPU code, clean-room
 VDP/bus/scheduler, ymfm FM synthesis, clean-room SN76489 PSG.
 
@@ -20,9 +20,10 @@ Arrow keys = D-pad, Z/X/C = A/B/C, Enter = Start. Gamepads supported (SDL2).
 Save states: Shift+F1..F9 save, F1..F9 load.
 Escape = runtime settings. F11 = fullscreen.
 
-WIDESCREEN MOD (OPT-IN)
-----------------------
-In the recomp-ui launcher or Escape menu, open Mods and enable Widescreen.
+WIDESCREEN MOD
+--------------
+Fresh installs enable Widescreen with Adaptive Fit to screen. Your saved
+choice is preserved. In the recomp-ui launcher or Escape menu, open Mods.
 Choose 16:9, 21:9, 32:9, or Adaptive. Adaptive follows the entire window,
 without a 32:9 limit. Settings are saved beside the executable.
 Disabled uses the original renderer. No ROM patch or external mod file is needed.
@@ -47,7 +48,7 @@ It bypasses native low-pass filters; enhanced FM retains its separate sound.
 
 KNOWN ISSUES
 ------------
-- Widescreen is experimental: extreme widths can exhaust dynamic actor storage,
+- Extreme widths can exhaust dynamic actor storage,
   and earlier activation changes enemy timing. Later zones, bosses and
   save-state rewinds need further validation. The mod is disabled in netplay.
 - A brief audio/video hitch can occur on the SEGA logo screen.

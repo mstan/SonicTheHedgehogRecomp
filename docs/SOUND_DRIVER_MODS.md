@@ -17,7 +17,7 @@ the corresponding optional feature is disabled.
 
 ## Enable the mod
 
-Select your Sonic 1 JUE REV00 ROM, enable **Mods → Audio → Clone Driver + Mega
+Select your Sonic 1 JUE REV00 ROM, enable **Mods â†’ Audio â†’ Clone Driver + Mega
 PCM**, and press Play. The game prepares the sound assets from that ROM
 automatically. No separate BIN, assembler, Python installation or network
 connection is needed to play. The mod remains disabled by default.
@@ -74,29 +74,29 @@ cmake -S . -B build-clone -G "Visual Studio 17 2022" -A x64 `
 cmake --build build-clone --config Release --target SonicTheHedgehogRecomp --parallel 1
 ```
 
-`SONIC_CLONE_DRIVER_SUPPORT=AUTO` is the default. `OFF` builds the normal game
-without replacement-driver support. On other build hosts, `AUTO` keeps the
-normal game build available; supply native `SONIC_CLONE_DRIVER_ASSEMBLER` and
-`SONIC_CLONE_DRIVER_P2BIN` paths with `ON` to include the mod. Runtime execution
-has been qualified on Windows x64 only.
+The engine prepares the software automatically on Windows and Linux x64.
+Other build hosts can supply native `GENESIS_CLONE_ASSEMBLER` and
+`GENESIS_CLONE_P2BIN` paths. If automatic preparation is unavailable, the normal
+game still builds without this elective driver. Runtime execution has been
+qualified on Windows x64 only.
 
 The shared generator uses this title's explicit allowlist of fourteen driver/configuration/macro
 files at a pinned commit. Each source file and bundled native build tool has
-an exact size and SHA-256 in `tools/clone_driver_probe/sources.lock.json`.
+an exact size and SHA-256 in `sound/sources.lock.json`.
 It does not download music, samples, artwork, levels, or the complete game
 repository. A separate include tree contains only those software files and
 empty asset tables, preventing accidental assembly of upstream game assets.
 
 The generated program contains only driver software, sample descriptors and
 a 60-byte metadata header. It is embedded in the executable.
-`prepare_native.py` checks its identity and prepares discovery and metadata.
+The engine's `tools/clone_driver/prepare_native.py` checks its identity and prepares discovery and metadata.
 The recompiler opens the unmodified 524,288-byte ROM and maps the separately
 assembled software in memory; it does not write a composed ROM to disk.
 Sound code starts in the unused cartridge bank at `$080000`. Discovery reuses
 the engine's source-verified label and jump-table extractors. Generated C,
-ROMs and build products remain local and are not checked in. Developer-only
-`SONIC_CLONE_DRIVER_PROBE_DIR` can use an already prepared software-only input,
-for example when the assembler runs on another host. Full music/sample packs
+ROMs and build products remain local and are not checked in. The shared
+`genesisrecomp_clone_driver(PREBUILT ...)` interface can consume a prepared
+software-only input when the assembler runs on another host. Full music/sample packs
 are rejected and have no runtime loading path.
 
 Current software program: 14,984 bytes; SHA-256

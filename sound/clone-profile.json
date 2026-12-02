@@ -35,5 +35,8 @@
       "first": 1,
       "count": 9
     }
-  ]
+  ],
+  "abi": "legacy",
+  "lock": "sources.lock.json",
+  "wrapper": "driver_rom.asm"
 }
