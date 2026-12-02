@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "project": "SonicTheHedgehogRecomp",
+  "version": "1.2.3",
+  "programs": [{
+    "target": "SonicTheHedgehogRecomp", "name": "Sonic the Hedgehog",
+    "prefix": "sonic", "game": "game", "rom": "sonic.bin",
+    "cover": "boxart.tga", "debug_port": 4378, "sha256": true,
+    "sources": [
+      "game/sonic1_spec.c", "game/sonic1_audio.c", "game/sonic1_debug.c",
+      "game/sonic1_sound_driver.c", "game/sonic1_sound_assets.c",
+      "game/sonic1_sound_mods.c", "game/sonic1_video.c", "game/sonic_extras.c"
+    ],
+    "definitions": ["GENESIS_GAME_VERSION=\"@version@\""],
+    "state": {"macro": "SONIC1_STATE_BUILD_ID"},
+    "sound": {
+      "profile": "sound/clone-profile.json", "generation": "sound/generation.json",
+      "definitions": ["SONIC1_CLONE_DRIVER=1"]
+    },
+    "resources": [
+      {"source": "game/annotations_from_disasm.csv", "destination": "annotations_from_disasm.csv"},
+      {"source": "docs/CLONE_DRIVER_NOTICES.txt", "destination": "CLONE_DRIVER_NOTICES.txt"}
+    ]
+  }]
+}

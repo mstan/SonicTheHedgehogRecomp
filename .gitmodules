@@ -4,3 +4,6 @@
 [submodule "recomp-ui"]
 	path = recomp-ui
 	url = https://github.com/mstan/recomp-ui.git
+[submodule "game/s1disasm"]
+	path = game/s1disasm
+	url = https://github.com/sonicretro/s1disasm.git

@@ -1,0 +1,39 @@
+{
+  "abi": "legacy",
+  "magic": "S1CR",
+  "source_commit": "9c6e99358c510fa640868ce21b5fd6aea6cd01f5",
+  "load_address": 524288,
+  "ram_address": 4294963200,
+  "ram_capacity": 1024,
+  "rom": {
+    "size": 524288,
+    "crc32": "F9394E97"
+  },
+  "legacy_marker": ".sonic1-clone-generation",
+  "entry_fields": [
+    "initialise",
+    "update",
+    "queue_music",
+    "queue_sfx",
+    "queue_extra",
+    "megapcm_load_driver",
+    "megapcm_load_table",
+    "guarded_update"
+  ],
+  "driver_config": "sonic1.clone_driver.toml",
+  "tables_config": "sonic1.clone_tables.toml",
+  "tables_prefix": "sonic1.clone",
+  "macro_prefix": "S1_CLONE",
+  "asset_macro": "S1_CLONE_ASSETS_FROM_ROM",
+  "metadata_header": "sonic1_clone_metadata.h",
+  "program_header": "sonic1_clone_program.h",
+  "program_symbol": "s1_clone_program",
+  "data_labels": {
+    "MusicIndex": "MUSICINDEX",
+    "SoundIndex": "SOUNDINDEX",
+    "PSG_Index": "PSG_INDEX",
+    "StopAllSound": "STOP_ALL",
+    "Clone_PCMIdle": "PCM_IDLE",
+    "SpecSoundIndex": "SPECSOUNDINDEX"
+  }
+}
