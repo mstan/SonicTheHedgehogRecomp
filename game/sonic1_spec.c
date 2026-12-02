@@ -220,10 +220,10 @@ const GameSpec g_game_spec = {
     .instruction_hook       = s1_instruction_hook,
 
     .fill_frame_record      = s1_fill_frame_record,
-    .frame_record_version   = 2,                /* SONIC_GAME_DATA_VERSION */
+    .frame_record_version   = SONIC_FRAME_DATA_VERSION,
     .frame_data_namespace   = "sonic",
-    .frame_data_fields      = s1_frame_fields,
-    .num_frame_data_fields  = S1_FRAME_FIELD_COUNT,
+    .frame_data_fields      = sonic_frame_fields,
+    .num_frame_data_fields  = SONIC_FRAME_FIELD_COUNT,
 
     .commands               = s1_commands,
     .command_count          = (int)(sizeof(s1_commands) / sizeof(s1_commands[0])),

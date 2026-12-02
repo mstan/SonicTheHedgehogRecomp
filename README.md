@@ -63,19 +63,19 @@ The [recompiler](https://github.com/mstan/segagenesisrecomp) analyzes a Sonic 1 
 
 This runner hosts that generated code on the engine's clean-room backend, which provides VDP rendering (graphics), Z80/FM/PSG (audio — ymfm + superzazu z80), and I/O (controllers). The generated 68K code runs on a cooperative fiber that interleaves with VDP scanline rendering via a yield model — backed by Win32 Fibers on Windows and by `ucontext` on macOS/Linux (see `segagenesisrecomp/runner/fiber_compat.{h,c}`).
 
-The runner builds and runs natively on Windows (MSVC), macOS (Apple Silicon & Intel), and Linux. SDL2 provides windowing, rendering, audio, and `SDL_GameController` gamepad support on every platform.
+The runner uses MinGW GCC/G++ on Windows, Apple Clang on macOS, and Clang or GCC on Linux. SDL2 provides windowing, rendering, audio, and `SDL_GameController` gamepad support on every platform.
 
-Development builds with `GEN_ENABLE_TRACE=ON` provide a TCP debug server (default port 4378) for game-state inspection and automated testing. Production releases disable this server.
+The engine's quick development profile provides a TCP debug server (default port 4378) for game-state inspection. Optimized releases disable this server.
 
 ## Prerequisites
 
-- A C compiler:
-  - **Windows:** Visual Studio 2022 (MSVC)
+- A C/C++ compiler:
+  - **Windows:** MinGW GCC/G++
   - **macOS:** Apple Clang (Xcode Command Line Tools)
   - **Linux:** Clang or GCC
-- CMake 3.16+ (plus [Ninja](https://ninja-build.org/) on macOS/Linux)
-- SDL2 2.28+ — bundled on Windows; `brew install sdl2` on macOS; `libsdl2-dev` (or distro equivalent) on Linux
-- A Sonic the Hedgehog (Genesis) ROM file (.bin/.md/.gen/.smd)
+- CMake 3.24+, Python 3.11+, Git, and [Ninja](https://ninja-build.org/)
+- SDL2 development files from the same MinGW installation on Windows; `brew install sdl2` on macOS; SDL2 and OpenGL development packages on Linux
+- A supported original raw Sonic the Hedgehog (Genesis) ROM
 
 ## Build and Run
 
@@ -88,38 +88,44 @@ git clone --recursive https://github.com/mstan/SonicTheHedgehogRecomp.git
 cd SonicTheHedgehogRecomp
 ```
 
-The committed engine and recomp-ui submodule revisions identify the source combination for the build. An existing engine checkout can be selected explicitly with `-DGENESIS_RECOMP_ROOT=/path/to/segagenesisrecomp`. Use the game's own `game/game.toml` and discovery data when regenerating.
+The committed engine and recomp-ui submodule revisions identify the source combination for the build. `title.json` supplies the game sources, target, ROM prefix and resources to the engine's shared build function.
 
 ### Native Build (recompiled code drives the game)
 
-Before configuring, copy your ROM to
-`game/sonic.bin`. Generated C is not checked in;
-CMake builds the current recompiler and regenerates it from this ROM whenever
-the ROM, config, discovery data, or recompiler changes.
+From the title checkout, run the engine command with the path to your original
+ROM. It reads that file directly and generates C in the build directory; no ROM
+copy or separate regeneration script is needed.
 
-**Windows (MSVC):**
-
-```bat
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-
-# Launch — pass the ROM path, or omit it to use the Windows file picker
-build\Release\SonicTheHedgehogRecomp.exe path\to\sonic.bin
+```sh
+python segagenesisrecomp/tools/build_title.py --title . --rom "/path/to/original/sonic.bin" --build-dir ../build/sonic1
 ```
 
-**macOS / Linux (Ninja + Clang/GCC):**
-
-```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-ninja -C build SonicTheHedgehogRecomp
-
-# Launch — a ROM path is required (no file picker on macOS/Linux)
-./build/SonicTheHedgehogRecomp "path/to/Sonic the Hedgehog.bin"
-```
+The program is `../build/sonic1/bin/SonicTheHedgehogRecomp` (`.exe` on Windows).
+Open it and select your ROM in the launcher. Repeating the same build command
+updates the existing build incrementally. The target and prefix come from
+`title.json`.
 
 ### Development builds
 
-The supported game build uses generated routines with the clean-room Tier-3 interpreter as a fallback. To investigate a report, build with `-DGEN_ENABLE_TRACE=ON`; production builds use `-DGEN_ENABLE_TRACE=OFF -DGEN_DEV_TRACE=OFF -DSONIC_REVERSE_DEBUG=OFF`. Keep diagnostic output in an isolated test profile and retain the exact build and ROM identity with captures.
+Local builds use the engine's quick profile by default, with native execution
+and counted interpreter fallbacks. The engine owns diagnostic settings.
+`--engine /path/to/segagenesisrecomp` selects a development engine checkout;
+release packages use the committed dependency pins.
+
+### Optimized release packages
+
+Build from clean default-branch source with its committed engine and UI pins.
+Packaging requires `--profile release` and refuses a quick or LLE build tree:
+
+```sh
+python segagenesisrecomp/tools/build_title.py --title . --rom "/path/to/original/sonic.bin" --build-dir ../build/sonic1-release --profile release
+python segagenesisrecomp/tools/package_title.py --title title.json --build-dir ../build/sonic1-release --platform windows --output ../packages/SonicTheHedgehogRecomp-windows-x64.zip
+```
+
+On a Linux build host, use `--platform linux --format appimage` and an
+`.AppImage` output name for the packaging command. The shared
+[build and packaging guide](https://github.com/mstan/segagenesisrecomp/blob/master/docs/BUILDING.md) covers build-host
+dependencies, source checks and archive contents. Packaging does not publish a release.
 
 ## Controls
 
@@ -175,15 +181,17 @@ they require a code-generation fix, not a new function entry.
 
 ## Debug Tools
 
-With `GEN_ENABLE_TRACE=ON`, the TCP debug server listens on port 4378 by default (or the configured development port). It is absent from production releases. Use the engine checkout's `tools/dbg.py` for CLI access:
+With the quick profile, the TCP debug server listens on port 4378 by default
+(or the configured development port). It is absent from optimized releases.
+The engine's `tools/tcp_cmd.py` sends one JSON command. For example, from a
+POSIX shell:
 
-```bash
-python tools/dbg.py ping              # Check connection
-python tools/dbg.py sonic_state       # Sonic's position, velocity, status
-python tools/dbg.py sonic_history 100 200  # Time-series state
-python tools/dbg.py object_table      # Active objects
-python tools/dbg.py read_memory 0xFF0000 32  # Memory inspection
+```sh
+python segagenesisrecomp/tools/tcp_cmd.py 4378 '{"id":1,"cmd":"ping"}'
 ```
+
+Python clients can use `genesis_tcp.request(port, command)` from the engine's
+`tools/genesis_tcp.py` transport.
 
 ## Contributors
 

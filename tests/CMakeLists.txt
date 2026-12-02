@@ -19,6 +19,7 @@ if(SONIC1_SOUND_DRIVER_TESTS)
             "${RUNNER_ROOT}/host_atomic_file.c" "${RUNNER_ROOT}/mod_transaction.c"
             "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
         target_include_directories(${_sound_target} PRIVATE "${S1_GAME}" "${S1_GENERATED_SOUND}"
+            "${RECOMP_ROOT}/components"
             "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${RUNNER_ROOT}/video"
             "${RUNNER_ROOT}/external/superzazu" "${RUNNER_ROOT}/external/clowncommon"
             "${CMAKE_SOURCE_DIR}/recomp-ui/src" "${CMAKE_SOURCE_DIR}/recomp-ui/src/common"
@@ -34,5 +35,5 @@ add_executable(sonic1_game_video_test runtime/sonic1_video_test.c
     "${S1_GAME}/sonic1_video.c" "${S1_GAME}/sonic1_audio.c")
 target_compile_definitions(sonic1_game_video_test PRIVATE S1_VIDEO_VERIFY=1)
 target_include_directories(sonic1_game_video_test PRIVATE
-    "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${S1_GAME}")
+    "${RUNNER_ROOT}" "${RUNNER_ROOT}/include" "${RECOMP_ROOT}/components" "${S1_GAME}")
 add_test(NAME sonic1_game_video COMMAND sonic1_game_video_test)
