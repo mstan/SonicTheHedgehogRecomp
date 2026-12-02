@@ -99,9 +99,6 @@ file(GLOB_RECURSE _s1_state_inputs CONFIGURE_DEPENDS
     "${RECOMP_ROOT}/external/z80-recomp-core/*.c" "${RECOMP_ROOT}/external/z80-recomp-core/*.h"
     "${RECOMP_ROOT}/recompiler/src/*.c" "${RECOMP_ROOT}/recompiler/src/*.h")
 list(FILTER _s1_state_inputs EXCLUDE REGEX "/(generated|s1disasm|external/SDL2)/")
-if(GENESIS_Z80_RECOMP)
-    list(APPEND _s1_state_inputs "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare_native_z80.py" "${SONIC_Z80_RECOMPILER}")
-endif()
 foreach(_shared_component recomp-mod-core recomp-persistence-core recomp-audio-core recomp-input-core recomp-diagnostics-core recomp-presentation-core sega-psg-core)
     file(GLOB_RECURSE _shared_state_inputs CONFIGURE_DEPENDS
         "${RECOMP_SHARED_CORE_ROOT}/${_shared_component}/src/*.c"
@@ -111,6 +108,12 @@ foreach(_shared_component recomp-mod-core recomp-persistence-core recomp-audio-c
         "${RECOMP_SHARED_CORE_ROOT}/${_shared_component}/CMakeLists.txt")
     list(APPEND _s1_state_inputs ${_shared_state_inputs})
 endforeach()
+list(APPEND _s1_state_inputs
+    "${RECOMP_ROOT}/tools/z80/prepare.py" "${RECOMP_ROOT}/tools/z80/z80_recompile.c"
+    "${RECOMP_ROOT}/external/z80-recomp-core/src/z80_codegen.c"
+    "${RECOMP_ROOT}/external/z80-recomp-core/include/z80_ops.h")
+file(GLOB_RECURSE _z80_recipe_inputs CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/game/z80.json" "${CMAKE_SOURCE_DIR}/game/*/z80.json")
+list(APPEND _s1_state_inputs ${_z80_recipe_inputs})
 list(SORT _s1_state_inputs)
 set(_s1_state_fingerprint "Sonic1-state-v1;native-z80=${GENESIS_Z80_RECOMP};${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_CXX_COMPILER_ID};${CMAKE_CXX_COMPILER_VERSION};${CMAKE_SIZEOF_VOID_P};${CMAKE_SYSTEM_PROCESSOR};${GEN_ENABLE_TRACE};${GEN_DEV_TRACE};${SONIC_REVERSE_DEBUG};${CMAKE_C_FLAGS};${CMAKE_C_FLAGS_RELEASE};${CMAKE_CXX_FLAGS};${CMAKE_CXX_FLAGS_RELEASE}")
 foreach(_source IN LISTS _s1_state_inputs)
@@ -137,36 +140,8 @@ set(SONIC_ROM_PATH "" CACHE FILEPATH "Original verified Sonic 1 ROM for generati
 genesisrecomp_add_generated_sources(
     SONIC_GENERATED_SOURCES sonic "${SONIC_GENERATION_GAME}" sonic.bin
     ROM_PATH "${SONIC_ROM_PATH}"
+    Z80_RECIPE "${CMAKE_SOURCE_DIR}/game/z80.json"
     REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}" ${SONIC_GENERATION_OVERLAY_ARGS})
-
-# Native sound generation remains bound to the original ROM and producer.
-if(GENESIS_Z80_RECOMP)
-  set(SONIC_Z80_RECOMPILER "" CACHE FILEPATH "Host SmsRecomp for original sound generation")
-  if(NOT EXISTS "${SONIC_Z80_RECOMPILER}")
-    message(FATAL_ERROR "Native Sonic 1 sound needs SONIC_Z80_RECOMPILER")
-  endif()
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  set(_sonic_z80_dir "${CMAKE_CURRENT_BINARY_DIR}/native-z80")
-  set(GENESIS_Z80_AOT_SOURCE "${_sonic_z80_dir}/generated/s1z80_step.c" CACHE FILEPATH "Generated native sound program" FORCE)
-  set(GENESIS_Z80_AOT_ENTRY s1z80_step CACHE STRING "Generated native sound entry" FORCE)
-  set(_sonic_z80_clone_args)
-  set(_sonic_z80_clone_deps)
-  if(SONIC_CLONE_DRIVER_PROBE_DIR AND NOT SONIC_CLONE_DRIVER_SUPPORT STREQUAL "OFF")
-    set(_sonic_z80_clone_args --clone "${SONIC_CLONE_DRIVER_PROBE_DIR}")
-    set(_sonic_z80_clone_deps "${SONIC_CLONE_DRIVER_PROBE_DIR}/probe.json" "${SONIC_CLONE_DRIVER_PROBE_DIR}/clone-driver.bin")
-  endif()
-  add_custom_command(OUTPUT "${GENESIS_Z80_AOT_SOURCE}" "${_sonic_z80_dir}/generated/s1z80_step.h"
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare_native_z80.py"
-      --rom "${SONIC_ROM_PATH}" --output "${_sonic_z80_dir}" ${_sonic_z80_clone_args}
-    COMMAND "${SONIC_Z80_RECOMPILER}" --game "${_sonic_z80_dir}/game.toml" --flat-step
-      --flat-step-variant "${_sonic_z80_dir}/reset.bin"
-      --flat-step-variant "${_sonic_z80_dir}/bootstrap.bin"
-      --flat-step-variant "${_sonic_z80_dir}/megapcm.bin"
-      --flat-step-variant "${_sonic_z80_dir}/megapcm-running.bin"
-    DEPENDS ${_sonic_z80_clone_deps} "${SONIC_ROM_PATH}" "${SONIC_Z80_RECOMPILER}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare_native_z80.py"
-    VERBATIM)
-  set_source_files_properties("${GENESIS_Z80_AOT_SOURCE}" PROPERTIES GENERATED TRUE)
-endif()
 
 genesisrecomp_runner_sources(RUNNER_SOURCES
     TRACE "${GEN_ENABLE_TRACE}" REVERSE_DEBUG "${SONIC_REVERSE_DEBUG}")
