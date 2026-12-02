@@ -297,8 +297,8 @@ endif()
 # #ifdef GENESIS_COSIM full-state hash module (cosim_state.c) + lockstep TCP
 # server (cosim.c). Two instances driven by tools/genesis_cosim.py compare full
 # architectural state at aligned checkpoints and halt at the first divergence.
-# GENESIS_FORCE_INTERP (env, added later) selects the m68k_interp backend for
-# pairing #1 (recomp-vs-interp). Links no clownmdemu.
+# Interpreter reference uses the named LLE build. The obsolete runtime
+# interpreter pairing is refused by genesis_cosim.py. Links no clownmdemu.
 # ---------------------------------------------------------------------------
 option(GENESIS_BUILD_COSIM "Build the differential co-simulation target (dev-only)." OFF)
 if(GENESIS_BUILD_COSIM)

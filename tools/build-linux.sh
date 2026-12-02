@@ -138,10 +138,10 @@ done < <(find "$BUILD" -maxdepth 3 -type f)
 echo "      ELF: $BIN ($(du -h "$BIN" | cut -f1))"
 
 if [ "$DO_PACKAGE" = "0" ]; then echo "      (--no-package) done."; exit 0; fi
+ENGINE="${GENESIS_RECOMP_ROOT:-$REPO/segagenesisrecomp}"
 cmake -DGENESIS_RELEASE_BUILD_DIR="$BUILD" -P "$ENGINE/cmake/GenesisRequireRelease.cmake"
 
 echo "[3/3] package AppImage"
-ENGINE="${GENESIS_RECOMP_ROOT:-$REPO/segagenesisrecomp}"
 source "$ENGINE/tools/release/appimage.sh"
 genesis_appimage_tools "$BUILD"
 LINUXDEPLOY=( "$LINUXDEPLOY_BIN" --appimage-extract-and-run )
