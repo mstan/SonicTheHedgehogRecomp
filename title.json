@@ -51,5 +51,26 @@
         "@engine@/components"
       ]
     }
-  ]
+  ],
+  "distribution": {
+    "resources": [
+      {
+        "source": "release/README.txt",
+        "destination": "README.txt",
+        "substitute_version": true
+      },
+      {
+        "source": "docs/SOUND_DRIVER_MODS.md",
+        "destination": "docs/SOUND_DRIVER_MODS.md"
+      },
+      {
+        "source": "docs/CLONE_DRIVER_NOTICES.txt",
+        "destination": "docs/CLONE_DRIVER_NOTICES.txt"
+      },
+      {
+        "source": "docs/EASY_ACCESS.md",
+        "destination": "docs/EASY_ACCESS.md"
+      }
+    ]
+  }
 }
