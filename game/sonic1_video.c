@@ -1291,10 +1291,11 @@ static void spawn_scene(void)
 }
 static void ring_position(const Placement *p,int i,int *x,int *y)
 {
-    static const int8_t spacing[16][2]={{16,0},{24,0},{32,0},{0,16},{0,24},{0,32},
-        {16,16},{24,24},{32,32},{-16,16},{-24,24},{-32,32},{16,8},{24,16},{-16,8},{-24,16}};
-    *x=p->x+spacing[p->subtype>>4][0]*i;
-    *y=(p->y&4095)+spacing[p->subtype>>4][1]*i;
+    /* REV00 Ring_PosData stays in the player's loaded cartridge, including
+     * any guarded in-memory mod changes to ring spacing. */
+    unsigned spacing=0x9B3Eu+(p->subtype>>4)*2u;
+    *x=p->x+(int8_t)g_rom[spacing]*i;
+    *y=(p->y&4095)+(int8_t)g_rom[spacing+1]*i;
 }
 static void collect_host_rings(void)
 {
