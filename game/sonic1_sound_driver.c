@@ -95,6 +95,9 @@ void s1_sound_post_reset(void)
 #ifdef S1_CLONE_ASSETS_FROM_ROM
     const S1SoundAssetLayout layout={S1_CLONE_MUSICINDEX,S1_CLONE_SOUNDINDEX,S1_CLONE_SPECSOUNDINDEX,S1_CLONE_PSG_INDEX};
     memcpy(g_rom+S1_CLONE_LOAD_ADDRESS,s1_clone_program,sizeof s1_clone_program);
+    if(!s1_clone_program_bind_runtime(g_rom+S1_CLONE_LOAD_ADDRESS,sizeof s1_clone_program,g_rom,0x80000)) {
+        fprintf(stderr,"[sound-driver] Unable to prepare ROM sound frequency tables\n");exit(1);
+    }
     if(!s1_sound_build_assets(g_rom,0x80000,g_rom,0x400000,&layout,error,sizeof error)) {
         fprintf(stderr,"[sound-driver] %s\n",error);exit(1);
     }

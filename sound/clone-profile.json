@@ -38,5 +38,20 @@
   ],
   "abi": "legacy",
   "lock": "sources.lock.json",
-  "wrapper": "driver_rom.asm"
+  "wrapper": "driver_rom.asm",
+  "runtime_tables": [
+    {
+      "label": "FMFrequencies",
+      "segments": [{"rom_offset": 468880, "bytes": 192}]
+    },
+    {
+      "label": "PSGFrequencies",
+      "segments": [
+        {"rom_offset": 469454, "words": 12, "multiplier": 2, "clamp": 1023, "adjustments": {"9": 1}},
+        {"rom_offset": 469454, "bytes": 138},
+        {"rom_offset": 469568, "words": 1, "divisor": 2},
+        {"zero_bytes": 4}
+      ]
+    }
+  ]
 }
