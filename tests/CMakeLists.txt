@@ -16,6 +16,7 @@ if(SONIC1_SOUND_DRIVER_TESTS)
         add_executable(${_sound_target} sound_driver_test.c
             "${S1_GAME}/sonic1_sound_driver.c" "${S1_GAME}/sonic1_sound_mods.c"
             "${S1_GAME}/sonic1_sound_assets.c" "${S1_GAME}/sonic1_debug.c"
+            "${RUNNER_ROOT}/sound/clone_driver_runtime.c"
             "${RUNNER_ROOT}/host_atomic_file.c" "${RUNNER_ROOT}/mod_transaction.c"
             "${CMAKE_SOURCE_DIR}/recomp-ui/src/common/sha256.c")
         target_include_directories(${_sound_target} PRIVATE "${S1_GAME}" "${S1_GENERATED_SOUND}"
