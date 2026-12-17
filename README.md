@@ -63,6 +63,8 @@ The [recompiler](https://github.com/mstan/segagenesisrecomp) analyzes a Sonic 1 
 
 This runner hosts that generated code on the engine's clean-room backend, which provides VDP rendering (graphics), Z80/FM/PSG (audio — ymfm + superzazu z80), and I/O (controllers). The generated 68K code runs on a cooperative fiber that interleaves with VDP scanline rendering via a yield model — backed by Win32 Fibers on Windows and by `ucontext` on macOS/Linux (see `segagenesisrecomp/runner/fiber_compat.{h,c}`).
 
+Install stable Rust and Cargo for the build tool that unpacks the Z80 program.
+
 The runner uses MinGW GCC/G++ on Windows, Apple Clang on macOS, and Clang or GCC on Linux. SDL2 provides windowing, rendering, audio, and `SDL_GameController` gamepad support on every platform.
 
 The engine's quick development profile provides a TCP debug server (default port 4378) for game-state inspection. Optimized releases disable this server.
