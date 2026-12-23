@@ -1831,23 +1831,6 @@ int s1_video_hook(uint32_t pc)
 
 static uint8_t *s_priority;
 static int s_priority_capacity;
-/* The VDP follows the SAT link chain, not every byte in its 640-byte storage.
- * At level entry, unused tail bytes can differ after the last linked sprite.
- * Reject changes to every active entry (including its link), while ignoring
- * disconnected storage that cannot affect this displayed list. */
-static int sat_matches(const SceneFrame *frame,const GVDP *v,unsigned base)
-{
-    unsigned entry=0;
-    for(unsigned count=0;count<80;++count) {
-        unsigned offset=entry*8;
-        for(unsigned k=0;k<8;++k)
-            if(frame->sat[offset+k]!=v->vram[(base+offset+k)&65535u])return 0;
-        entry=frame->sat[offset+3]&127u;
-        if(!entry)return 1;
-        if(entry>=80)return 0;
-    }
-    return 0; /* malformed/cyclic lists are never associated speculatively */
-}
 static void select_scene(const GVDP *v)
 {
     s_display=NULL;
@@ -1856,7 +1839,7 @@ static void select_scene(const GVDP *v)
     for(unsigned n=0;n<3;++n) {
         const SceneFrame *p=&s_history[n];
         if(!p->serial || (s_display && p->serial<s_display->serial))continue;
-        if(sat_matches(p,v,sat))s_display=p;
+        if(game_video_sat_matches(p->sat,v->vram,sat,80))s_display=p;
     }
     if(!s_display)s_display=native_scene(v);
     /* The game fiber can publish another list between scanlines. Keep the
@@ -2397,7 +2380,7 @@ static const SceneFrame *native_scene(const GVDP *v)
     for(unsigned n=0;n<3;++n) {
         const SceneFrame *f=&s_native_history[n];
         if(!f->serial || (best && f->serial<=best->serial))continue;
-        if(sat_matches(f,v,sat))best=f;
+        if(game_video_sat_matches(f->sat,v->vram,sat,80))best=f;
     }
     return best;
 }
