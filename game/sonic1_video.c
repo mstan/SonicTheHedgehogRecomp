@@ -128,7 +128,7 @@ static int configure(const char *mode)
 static int enabled(void) { return s_mode != VIDEO_OFF; }
 static int width(int dw, int dh, int nw, int nh)
 {
-    if (!enabled()) return 0;
+    if (!enabled()) {s_requested_width=nw;return 0;}
     double result = nw;
     if (s_mode == VIDEO_STAGE) {
         if (gameplay()) s_stage_width = stage_width();
@@ -181,7 +181,7 @@ static uint8_t pattern_pixel(const GVDP *v, uint16_t attr, int x, int y)
  * guest VRAM, PLC order and simulation clocks remain untouched. Format and
  * XOR rows follow REV00 NemDec ($1440), not a second machine execution. */
 typedef struct { uint8_t pixels[8192];unsigned ready,size,base;uint32_t hash,display_hash; } SpriteArt;
-enum { STATIC_SPRITE_ART_COUNT=25, SONIC_POSE_ART=26, SPRITE_ART_COUNT=26 };
+enum { STATIC_SPRITE_ART_COUNT=26, SONIC_POSE_ART=27, SPRITE_ART_COUNT=27 };
 static SpriteArt s_sprite_art[STATIC_SPRITE_ART_COUNT];
 /* Sonic's dynamic patterns are assembled from immutable ROM tiles for each
  * displayed pose. Keep the guest's DPLC buffer and VRAM upload unchanged. */
@@ -255,9 +255,9 @@ static uint8_t sprite_pixel(const GVDP *v,unsigned asset,unsigned pose,uint16_t 
     if(asset==SONIC_POSE_ART)return sonic_pose_pixel(v,pose,attr,x,y);
     static const unsigned addresses[]={0x3A53E,0x3401A,0x32408,0x5E860,0x35102,0x5D7B0,0x6A324,0x5CC62,0x339DA,
         0x3B3DA,0x3B532,0x3B68E,0x3B80A,0x3B926,0x3BA5C,0x3BB96,0x3401A,0x5D4C6,
-        0x36DD4,0x3A360,0x3A462,0x37582,0x5E034,0x39AB8,0x3ABEE};
+        0x36DD4,0x3A360,0x3A462,0x37582,0x5E034,0x39AB8,0x3ABEE,0x3AA7A};
     static const unsigned bases[]={0x680,0x50F,0x513,0x300,0x518,0x49D,0x400,0x400,0x3CC,
-        0x580,0x592,0x580,0x592,0x580,0x592,0x580,0x4A0,0x46C,0x486,0x523,0x533,0x4F0,0x400,0x5A0,0x4B6};
+        0x580,0x592,0x580,0x592,0x580,0x592,0x580,0x4A0,0x46C,0x486,0x523,0x533,0x4F0,0x400,0x5A0,0x4B6,0x462};
     SpriteArt *art=&s_sprite_art[asset-1];
     if(!art->ready) {
         art->base=bases[asset-1];
@@ -285,7 +285,7 @@ static uint16_t plane_attr(const GVDP *v, unsigned base, int x, int y)
  * ceiling, or 20-sprites-per-line ceiling. Native BuildSprites still executes
  * for the hardware pass and publishes a signature used to align our list
  * with the exact VBlank upload displayed by the VDP. */
-typedef struct { int x, y; uint16_t attr; uint8_t size, hud,slot,space,asset,pose; } SceneSprite;
+typedef struct { int x, y; uint16_t attr; uint8_t size, hud,slot,space,asset,pose; uint16_t special_cell; } SceneSprite;
 enum { SCENE_SPRITES = 32768, SCENE_PLACEMENTS = 1024, SCENE_SLOTS=160 };
 typedef struct {
     SceneSprite sprites[SCENE_SPRITES];
@@ -293,6 +293,8 @@ typedef struct {
     uint8_t sat[640];
     int scene; /* 1 level, 2 special, 3 title card, 0 menu */
     int zone,background_y;
+    int special_x,special_y;
+    unsigned special_angle;
     int16_t background_scroll[224];
     int16_t ox[SCENE_SLOTS],oy[SCENE_SLOTS];
     uint32_t identity[SCENE_SLOTS];
@@ -312,6 +314,7 @@ static SceneFrame *s_capture_frame=&s_build;
 static unsigned s_capture_slot,s_capture_space;
 static int s_capture_readonly;
 static void native_publish(void);
+static const SceneFrame *native_scene(const GVDP *v);
 static void interpolation_sprite_delta(const SceneSprite *sprite,int line,int *dx,int *dy);
 static unsigned s_serial, s_scene_tick, s_spawned, s_pool_pressure, s_ring_collected;
 static unsigned s_visible_objects[128], s_visible_count;
@@ -410,7 +413,8 @@ static int video_state_load(const void *src,size_t len,int apply)
         for(unsigned k=0;k<counts[n];++k) {
             SceneSprite sprite;memcpy(&sprite,sprites[n]+k*sizeof sprite,sizeof sprite);
             if(sprite.asset>SPRITE_ART_COUNT || (sprite.asset==SONIC_POSE_ART && sprite.pose>=88) ||
-               sprite.size>15 || sprite.hud>2 || sprite.slot>=SCENE_SLOTS)return 0;
+               sprite.size>15 || sprite.hud>2 || sprite.slot>=SCENE_SLOTS ||
+               sprite.special_cell>128u*128u)return 0;
         }
     }
     if(left)return 0;
@@ -530,7 +534,7 @@ static void add_mapping(unsigned map, unsigned frame, unsigned gfx, unsigned fla
         if (y+dy>=224 || y+dy+((size&3)+1)*8<=0) continue;
         SceneSprite *s=&s_capture_frame->sprites[s_capture_frame->count++];
         s->x=x+dx; s->y=y+dy; s->attr=attr; s->size=(uint8_t)size; s->hud=(uint8_t)hud;s->slot=(uint8_t)s_capture_slot;s->space=(uint8_t)s_capture_space;
-        s->pose=0;
+        s->pose=0;s->special_cell=0;
         unsigned owner=s_capture_slot && s_capture_slot<=128?video_ram[0xD000+(s_capture_slot-1)*64]:0;
         unsigned animal=0;
         if(owner==0x28) {
@@ -542,7 +546,7 @@ static void add_mapping(unsigned map, unsigned frame, unsigned gfx, unsigned fla
         s->asset=(uint8_t)(map==0xAC70?19:map==0xDD1A?((gfx&2047u)==0x533?21:20):
             owner==0x5C?9:map==0x17D0C?8:map==0x17DD4?18:
             owner==0x82 && map==0xBEA4?17:owner==0x82 && map==0x19A34 && frame<3?23:
-            owner==0x27 || owner==0x3F?24:owner==0x7D?25:
+            owner==0x27 || owner==0x3F?24:owner==0x7D?25:owner==0x7C?26:
             owner==0x0D?1:owner==0x32?(video_ram[0xFE10]==2?3:2):owner==0x84?4:owner==0x83?5:owner==0x3E?6:owner==0x4B?7:animal);
     }
 }
@@ -1237,6 +1241,13 @@ static void ending_animals_present(unsigned priority,int camera,int left)
                     (int)p->x-camera,(p->y&4095)-ram16(0xF704),0,0);
     }
 }
+static int misplaced_ghz_motobug(const Placement *p)
+{
+    /* The REV00 object below the first spring has no playable floor.
+     * Keep the retail placement in the native view, but do not activate
+     * and retain it early through the expanded object range. */
+    return ram16(0xFE10)==0 && p->id==0x40 && p->x==0x340 && (p->y&4095)==0x3AC;
+}
 static void spawn_scene(void)
 {
     load_placements(); adopt_rings(); s_loader_active=1;
@@ -1249,12 +1260,13 @@ static void spawn_scene(void)
     for (unsigned i=0;i<s_placement_count;++i) {
         Placement *p=&s_placements[i];
         int begin=p->id==0x5B?stair_lo:lo,end=p->id==0x5B?stair_hi:hi;
+        if(w>320 && p->id==0x1F){begin-=128;end+=128;}
         if ((int)p->x<begin || (int)p->x>=end) p->loaded=0;
         /* Crabmeat can walk out of the culling band while its placement
-         * stays inside. Once the placement is in view, rearm it if native
+         * stays inside. Rearm it within the activation band if native
          * RememberState unloaded it. A defeated enemy keeps its state bit. */
         else if(w>320 && p->id==0x1F && p->loaded && p->state &&
-                p->x>=left && p->x<left+w && !(video_ram[0xFC02+p->state]&128))
+                !(video_ram[0xFC02+p->state]&128))
             p->loaded=placement_alive(p);
         else if (!p->loaded && placement_alive(p)) p->loaded=1;
     }
@@ -1265,7 +1277,9 @@ static void spawn_scene(void)
         for (unsigned i=0;i<s_placement_count;++i) {
             Placement *p=&s_placements[i];
             int begin=p->id==0x5B?stair_lo:lo,end=p->id==0x5B?stair_hi:hi;
-            if (p->loaded || (enabled() && p->id==0x25) || (int)p->x<begin || (int)p->x>=end) continue;
+        if(w>320 && p->id==0x1F){begin-=128;end+=128;}
+            if (p->loaded || (enabled() && p->id==0x25) ||
+                (w>320 && misplaced_ghz_motobug(p)) || (int)p->x<begin || (int)p->x>=end) continue;
             if (p->state && (video_ram[0xFC02+p->state]&128)) { p->loaded=1; continue; }
             int d=abs((int)p->x-player);
             if (d<distance) { best=(int)i; distance=d; }
@@ -1351,6 +1365,7 @@ static void entry_placements_present(unsigned priority,int camera,int left)
             }
             add_mapping(map,frame,gfx,flags,x-camera,y-ram16(0xF704),0,0);
         } else if(p->id==0x40 && video_ram[0xFE10]==0 && priority==4) {
+            if(misplaced_ghz_motobug(p))continue;
             /* Keep grounded Motos visible through native floor-search
              * initialization. After entry, only a live original object can
              * own this preview; an expired placement must never reappear. */
@@ -1461,6 +1476,12 @@ static void capture_objects(void)
     int left=level?scene_left(video_ram,cam,s_requested_width):cam-(s_requested_width-320)/2;
     int guest_left=level?view_left(cam,s_requested_width):left;
     int runoff_y=(int16_t)ram16(0xD00C),runoff_x=act_runoff_x(&runoff_y);
+    unsigned misplaced_moto=0;
+    if(!s_capture_readonly && level && s_requested_width>320 && ram16(0xFE10)==0)
+        for(unsigned n=0;n<s_placement_count;++n)
+            if(misplaced_ghz_motobug(&s_placements[n])) {
+                misplaced_moto=placement_object(&s_placements[n]);break;
+            }
     for(unsigned pri=0;pri<8;++pri) {
         unsigned queue=0xAC00+pri*128, bytes=ram16(queue);
         if(bytes>126)bytes=126;
@@ -1474,7 +1495,7 @@ static void capture_objects(void)
         }
         for(unsigned k=0;k<count;++k) {
             unsigned o=objects[k];
-            if(o<0xD000 || o>=0xF000 || !video_ram[o])continue;
+            if(o<0xD000 || o>=0xF000 || !video_ram[o] || o==misplaced_moto)continue;
             unsigned flags=video_ram[o+1], space=flags&12;
             int pylon=!s_capture_readonly && level &&
                 video_ram[o]==0x5C && !space;
@@ -1590,7 +1611,7 @@ static void capture_objects(void)
                 }
             }
             if(space) {
-                int visible=0,guest_visible=0,lo=left-cam,hi=lo+s_requested_width;
+                int guest_visible=0;
                 int guest_lo=guest_left-cam,guest_hi=guest_lo+s_requested_width;
                 /* Composite actors do not consistently populate obActWid
                  * (Final Zone's empty Eggmobile has zero). Cull their actual
@@ -1599,7 +1620,6 @@ static void capture_objects(void)
                 for(unsigned n=first;n<s_capture_frame->count;++n) {
                     const SceneSprite *p=&s_capture_frame->sprites[n];
                     int w=(((p->size>>2)&3)+1)*8;
-                    if(p->x+w>lo && p->x<hi)visible=1;
                     int guest_x=p->x+(int)ram16(o+8)-object_x;
                     if(n<mapped_end && guest_x+w>guest_lo && guest_x<guest_hi)guest_visible=1;
                 }
@@ -1611,7 +1631,9 @@ static void capture_objects(void)
                  * visibility flags, lifetimes and event timing. */
                 if(guest_visible && k<native_count && !s_capture_readonly && s_visible_count<128 &&
                    !(video_ram[o]==0x28 && capsule_animals()))s_visible_objects[s_visible_count++]=o;
-                if(!visible)s_capture_frame->count=first;
+                /* Keep the queued pieces for presentation at any width. The
+                 * renderer clips them at the actual view; a paused aspect
+                 * change can reveal them without activating new objects. */
             }
         }
         if(!s_capture_readonly) {
@@ -1659,17 +1681,24 @@ static void capture_objects(void)
 }
 static void capture_special(void)
 {
-    s_build.scene=2;
-    unsigned angle=video_ram[0xF780]&252u;
+    SceneFrame *scene=s_capture_frame;
+    scene->scene=2;
+    scene->special_angle=video_ram[0xF780]&252u;
+    scene->special_x=ram16(0xF700);scene->special_y=ram16(0xF704);
+    unsigned angle=scene->special_angle;
     int sn=(int16_t)scene_read16(0x29F2+angle*2), cs=(int16_t)scene_read16(0x29F2+((angle+64)&255u)*2);
-    int cx=ram16(0xF700), cy=ram16(0xF704), margin=(s_requested_width-320)/2;
+    int cx=scene->special_x, cy=scene->special_y, margin=(s_requested_width-320)/2;
+    s_capture_slot=s_capture_space=0;
     for(int row=0;row<128;++row)for(int col=0;col<128;++col) {
         unsigned id=video_ram[row*128+col];if(!id || id>0x4E)continue;
         int dx=col*24-cx-180, dy=row*24-cy-180;
         int x=((cs*dx-sn*dy)>>8)+160, y=((sn*dx+cs*dy)>>8)+112;
         if(x<-margin-32 || x>=320+margin+32 || y<-32 || y>=256)continue;
         unsigned type=0x4000+id*8;
+        unsigned first=scene->count;
         add_mapping(scene_read32(0xFF0000u+type),ram16(type+4),ram16(type+6),0,x,y,0,0);
+        for(unsigned n=first;n<scene->count;++n)
+            scene->sprites[n].special_cell=(uint16_t)(row*128+col+1);
     }
 }
 static void publish_sprites(void)
@@ -1681,6 +1710,8 @@ static void publish_sprites(void)
     SceneFrame *dst=&s_history[s_serial%3];
     dst->count=s_build.count;dst->serial=s_serial;dst->scene=s_build.scene;
     dst->zone=s_build.zone;dst->background_y=s_build.background_y;
+    dst->special_x=s_build.special_x;dst->special_y=s_build.special_y;
+    dst->special_angle=s_build.special_angle;
     memcpy(dst->background_scroll,s_build.background_scroll,sizeof dst->background_scroll);
     memcpy(dst->ox,s_build.ox,sizeof dst->ox);memcpy(dst->oy,s_build.oy,sizeof dst->oy);memcpy(dst->identity,s_build.identity,sizeof dst->identity);
     memcpy(dst->sat,s_build.sat,640);
@@ -1702,11 +1733,16 @@ int s1_video_hook(uint32_t pc)
         }
         return 0;
     }
-    if(s_interpolation_enabled && !enabled()) {
+    /* Keep the last native publication available even with High FPS off.
+     * A paused game does not run BuildSprites after enabling widescreen. */
+    if(!enabled()) {
         if(pc==0xD65E) {
             s_capture_frame=&s_native_build;s_capture_readonly=1;capture_objects();
             s_capture_frame=&s_build;s_capture_readonly=0;
-        } else if(pc==0xD746 || pc==0xD74E)native_publish();
+        } else if(pc==0x1B156) {
+            s_capture_frame=&s_native_build;s_capture_readonly=1;capture_special();
+            s_capture_frame=&s_build;s_capture_readonly=0;
+        } else if(pc==0xD746 || pc==0xD74E || pc==0x1B286 || pc==0x1B28E)native_publish();
     }
     if(pc==0xD8DA && !video_ram[0xF76C]) {
         s_overflow_count=0;
@@ -1778,6 +1814,11 @@ int s1_video_hook(uint32_t pc)
              * flags and the object's actual deletion/remember-state path. */
             int x=(uint16_t)((uint16_t)g_cpu.D[0]+((ram16(0xF700)-128)&0xFF80));
             int lo,hi;activation_bounds(view_left(ram16(0xF700),s_requested_width),s_requested_width,&lo,&hi);
+            /* Crabmeat walks up to 64px away from its placement. Keep its
+             * native RememberState lifetime in step with its preloader. */
+            unsigned o=g_cpu.A[0]&65535u;
+            if(pc==0xF6C2 && s_requested_width>320 && o>=0xD800 &&
+               o<0xF000 && video_ram[o]==0x1F){lo-=128;hi+=128;}
             unsigned outside=x<lo || x>=hi;
             g_cpu.D[0]=(g_cpu.D[0]&0xFFFF0000u)|(outside?641u:320u);
         }
@@ -1817,11 +1858,14 @@ static void select_scene(const GVDP *v)
         if(!p->serial || (s_display && p->serial<s_display->serial))continue;
         if(sat_matches(p,v,sat))s_display=p;
     }
+    if(!s_display)s_display=native_scene(v);
     /* The game fiber can publish another list between scanlines. Keep the
      * selected display immutable until the next frame's VBlank selection. */
     if(s_display) {
         s_display_frame.count=s_display->count;s_display_frame.scene=s_display->scene;
         s_display_frame.zone=s_display->zone;s_display_frame.background_y=s_display->background_y;
+        s_display_frame.special_x=s_display->special_x;s_display_frame.special_y=s_display->special_y;
+        s_display_frame.special_angle=s_display->special_angle;
         memcpy(s_display_frame.background_scroll,s_display->background_scroll,sizeof s_display_frame.background_scroll);
         s_display_frame.serial=s_display->serial;
         memcpy(s_display_frame.ox,s_display->ox,sizeof s_display_frame.ox);
@@ -2079,6 +2123,10 @@ static void render_scanline(const GVDP *v, int line, const uint32_t *native, int
         by=s_display->background_y+line;
         if(line>=0 && line<224)hs_b=s_display->background_scroll[line];
     }
+    /* REV00 Spring Yard has two authored background chunk rows. Debug
+     * mode wraps the native background camera to ten bits when entered
+     * above the level, while the VDP continues to repeat the plane. */
+    if(bg_world && (zone>>8)==4)by=(unsigned)by&511u;
     int bg_width=0;
     if(bg_world) {
         int row=((by>>8)&7)*128;
@@ -2289,6 +2337,24 @@ static int interpolate_background_correction(int line,int margin,int current)
 static void interpolation_sprite_delta(const SceneSprite *sprite,int line,int *dx,int *dy)
 {
     const InterpFrame *a=ix_previous(),*b=ix_current();
+    if(b->scene.scene==2 && sprite->special_cell) {
+        /* Maze cells retain their layout identity even when their drawing
+         * order changes. Interpolate the original two projected centers. */
+        unsigned cell=sprite->special_cell-1u;
+        const SceneFrame *scenes[]={&a->scene,&b->scene};
+        int x[2],y[2];
+        for(unsigned n=0;n<2;++n) {
+            const SceneFrame *scene=scenes[n];
+            int col=(int)(cell%128),row=(int)(cell/128);
+            int u=col*24-scene->special_x-180,v=row*24-scene->special_y-180;
+            unsigned angle=scene->special_angle&252u;
+            int sn=(int16_t)scene_read16(0x29F2+angle*2);
+            int cs=(int16_t)scene_read16(0x29F2+((angle+64)&255u)*2);
+            x[n]=(cs*u-sn*v)>>8;y[n]=(sn*u+cs*v)>>8;
+        }
+        *dx=lerp(x[0],x[1],48)-x[1];*dy=lerp(y[0],y[1],48)-y[1];
+        return;
+    }
     unsigned slot=sprite->slot,previous_slot=slot<SCENE_SLOTS?s_interp_previous_slot[slot]:slot;
     if(slot && slot<SCENE_SLOTS && b->scene.identity[slot] &&
        a->scene.identity[previous_slot]==b->scene.identity[slot]) {
@@ -2299,6 +2365,11 @@ static void interpolation_sprite_delta(const SceneSprite *sprite,int line,int *d
         }
         *dx=lerp(ax,b->scene.ox[slot],48)-b->scene.ox[slot];
         *dy=lerp(ay,b->scene.oy[slot],48)-b->scene.oy[slot];
+    }
+    if(b->scene.scene==2 && sprite->space==4) {
+        *dx+=b->scene.special_x-lerp(a->scene.special_x,b->scene.special_x,128);
+        *dy+=b->scene.special_y-lerp(a->scene.special_y,b->scene.special_y,128);
+        return;
     }
     if(sprite->space==4) {
         /* Current mappings already align with the current installed scroll.
@@ -2316,7 +2387,9 @@ static void native_publish(void)
 {
     s_native_build.serial=++s_native_serial;
     memcpy(s_native_build.sat,g_ram+0xF800,sizeof s_native_build.sat);
-    s_native_history[s_native_serial%3]=s_native_build;
+    SceneFrame *dst=&s_native_history[s_native_serial%3];
+    memcpy(&dst->count,&s_native_build.count,SCENE_HEADER);
+    memcpy(dst->sprites,s_native_build.sprites,s_native_build.count*sizeof(SceneSprite));
 }
 static const SceneFrame *native_scene(const GVDP *v)
 {
@@ -2343,8 +2416,9 @@ static void presentation_capture(const GVDP *v,int line,const uint32_t *pixels,
         f->tick=ram16(0xFE04);f->zone=ram16(0xFE10);
         const SceneFrame *scene=enabled()?s_display:native_scene(v);
         if(scene)f->scene=*scene;else memset(&f->scene,0,sizeof f->scene);
-        f->valid=native_width==320 && gameplay() && scene && scene->scene==1 &&
-            (v->reg[1]&64) && !(v->reg[12]&14) && stage_width()>=320;
+        int stage_scene=scene && ((gameplay() && scene->scene==1 && stage_width()>=320) ||
+            ((g_ram[0xF600]&127)==16 && g_ram[0xD000]==9 && scene->scene==2));
+        f->valid=native_width==320 && stage_scene && (v->reg[1]&64) && !(v->reg[12]&14);
     }
     InterpFrame *f=ix_current();
     if(f->width!=width || !f->image || f->capacity<(size_t)width*IX_LINES)return;
@@ -2365,7 +2439,8 @@ static int interpolate(double phase,uint32_t *image,int stride,int height)
     InterpFrame *f=ix_current(),*p=ix_previous();
     if(!s_interpolation_enabled || !f->valid || !p->valid || f->lines!=IX_LINES ||
        p->lines!=IX_LINES || f->width!=p->width || height!=IX_LINES || stride<f->width ||
-       f->zone!=p->zone || (unsigned)(uint16_t)(f->tick-p->tick)>2)return 0;
+       f->zone!=p->zone || f->scene.scene!=p->scene.scene ||
+       (unsigned)(uint16_t)(f->tick-p->tick)>2)return 0;
     if(phase<=0 || phase>=1) {
         const InterpFrame *from=phase<=0?p:f;
         for(int y=0;y<IX_LINES;++y)memcpy(image+(size_t)y*stride,from->image+(size_t)y*f->width,(size_t)f->width*sizeof *image);

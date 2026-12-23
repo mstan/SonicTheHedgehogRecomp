@@ -198,7 +198,7 @@ Python clients can use `genesis_tcp.request(port, command)` from the engine's
 ## Contributors
 
 
-## License
+## Credits and license
 
 For this project's code covered by the [PolyForm Noncommercial License](LICENSE.md),
 [PERMISSIONS.md](PERMISSIONS.md) grants standing permission for voluntary
@@ -209,6 +209,11 @@ built with it, or their updates, features, or game content, including early acce
 Matthew Stanley has authority from the relevant copyright holders to grant
 these permissions for the project's PolyForm-covered code. Third-party
 components and code explicitly licensed under other terms retain those terms.
+
+The optional audio driver uses Clone Driver v2 by Clownacy, with
+the [implementation by TheBlad768](https://github.com/TheBlad768/s1disasm-clone-driver)
+and Mega PCM 2.1 by Vladikcomper. The driver and PCM license notices
+accompany the compiled release packages.
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md) — free for non-commercial use. See [LICENSE.md](LICENSE.md) for details.
 
